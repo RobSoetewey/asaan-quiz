@@ -47,7 +47,13 @@ function renderMenu() {
 $("#name").addEventListener("input", e => { store.name = e.target.value.trim().slice(0, 20); save(); });
 $("#sound").addEventListener("change", e => { store.sound = e.target.checked; setSound(store.sound); save(); });
 $("#play-match").addEventListener("click", () => startGame(ROUNDS, MATCH_Q, "match"));
-$("#quit").addEventListener("click", () => { stopTimer(); clearTimeout(advanceTimer); renderMenu(); });
+$("#quit").addEventListener("click", () => {
+  stopTimer();
+  clearTimeout(advanceTimer);
+  $("#stage").onclick = null;
+  $("#feedback").onclick = null;
+  renderMenu();
+});
 
 // ---------- spel ----------
 let game = null;
@@ -55,28 +61,44 @@ let game = null;
 function startGame(rounds, perRound, mode) {
   sfx.unlock();
   game = { rounds, perRound, mode, ri: 0, total: 0, roundScores: [] };
-  showIntro();
+  screen("game");
+  startRound();
 }
 
-function showIntro(summaryHtml = "") {
-  const r = game.rounds[game.ri];
-  const T = TIMING[r.kind];
-  $("#intro-summary").innerHTML = summaryHtml;
-  $("#intro-title").textContent = game.rounds.length > 1 ? `Ronde ${r.id}: ${r.title}` : r.title;
-  $("#intro-text").textContent = r.intro;
-  $("#intro-tip").textContent = `${r.tipText} Antwoord binnen ${T.full} seconden voor de volle ${MAX_POINTS} punten.`;
-  screen("intro");
-}
-$("#kickoff").addEventListener("click", () => {
+// Meteen spelen: geen bevestigingsscherm
+function startRound() {
   sfx.whistle();
   const r = game.rounds[game.ri];
   game.questions = r.make(game.perRound);
   game.qi = 0;
   game.roundTotal = 0;
   game.correct = 0;
-  screen("game");
   nextQuestion();
-});
+}
+
+// Tussen twee rondes van een match: korte tussenstand, gaat vanzelf verder (tikken = sneller)
+function showTransition(prev, score, correct, n) {
+  const r = game.rounds[game.ri];
+  stopTimer();
+  $("#feedback").hidden = true;
+  $("#timer-bar").style.width = "100%";
+  $("#timer-bar").classList.remove("tip", "late");
+  $("#g-round").textContent = `Ronde ${r.id}/7: ${r.title}`;
+  $("#g-q").textContent = "Klaar voor de volgende ronde";
+  const stage = $("#stage");
+  stage.className = "stage";
+  stage.innerHTML = `<div class="transition">
+      <div class="tr-done">${prev.title}: <b>${fmt(score)}</b> punten, ${correct} van ${n} juist. ${praise(score, n)}</div>
+      <div class="tr-next">Ronde ${r.id}: ${r.title}</div>
+      <p>${r.intro}</p>
+      <div class="tr-bar"><i></i></div>
+    </div>`;
+  const go = () => { clearTimeout(advanceTimer); stage.onclick = null; startRound(); };
+  stage.onclick = go;
+  clearTimeout(advanceTimer);
+  advanceTimer = setTimeout(go, TRANSITION_MS);
+}
+const TRANSITION_MS = 4000;
 
 function updateHeader() {
   const r = game.rounds[game.ri];
@@ -94,6 +116,7 @@ function nextQuestion() {
   const q = game.questions[game.qi];
   const T = TIMING[r.kind];
   const stage = $("#stage");
+  stage.onclick = null;
   const feedback = $("#feedback");
   feedback.hidden = true;
   stage.className = "stage kind-" + r.kind + " round-" + r.id;
@@ -146,13 +169,13 @@ function showFeedback(res) {
   fb.className = "feedback " + (pts > 0 ? "good" : pts < 0 ? "bad" : "zero");
   fb.innerHTML = `<div class="fb-title">${title}</div>
     ${res.msg && (!res.ok || res.long) ? `<div class="fb-msg">${res.msg}</div>` : ""}
-    <div class="fb-pts">${sign}${fmt(pts)}</div>
-    <button type="button" class="btn next">Verder</button>`;
+    <div class="fb-pts">${sign}${fmt(pts)}</div>`;
   fb.hidden = false;
-  const go = () => { clearTimeout(advanceTimer); fb.hidden = true; advance(); };
-  fb.querySelector(".next").addEventListener("click", go, { once: true });
+  // Gaat vanzelf naar de volgende vraag; tikken op het kaartje = meteen verder
+  const go = () => { clearTimeout(advanceTimer); fb.onclick = null; fb.hidden = true; advance(); };
+  fb.onclick = go;
   clearTimeout(advanceTimer);
-  advanceTimer = setTimeout(go, res.long ? 4500 : res.ok ? 1800 : 3000);
+  advanceTimer = setTimeout(go, res.long ? 3000 : res.ok ? 1300 : 2400);
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -166,8 +189,7 @@ function advance() {
   game.roundScores.push({ r, score: roundScore, correct: game.correct, n: game.questions.length });
   game.ri++;
   if (game.ri < game.rounds.length) {
-    showIntro(summary(r, roundScore, game.correct, game.questions.length) +
-      `<p class="running">Totaal tot nu: <b>${fmt(game.total)}</b></p>`);
+    showTransition(r, roundScore, game.correct, game.questions.length);
   } else {
     endGame();
   }
@@ -181,10 +203,6 @@ function praise(score, n) {
   return "Volgende keer nog beter!";
 }
 
-function summary(r, score, correct, n) {
-  return `<div class="summary"><div class="sum-title">${r.title}: ${fmt(score)} punten</div>
-    <div>${correct} van ${n} juist. ${praise(score, n)}</div></div>`;
-}
 
 function endGame() {
   const key = game.mode;
@@ -229,10 +247,15 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 renderMenu();
 
 // Testhaak voor schermafbeeldingen: index.html#test-r5 opent meteen ronde 5
+if (location.hash === "#test-transition") {
+  // tussenstand na ronde 1 van een match tonen
+  game = { rounds: ROUNDS, perRound: MATCH_Q, mode: "test", ri: 1, total: 5200, roundScores: [] };
+  screen("game");
+  showTransition(ROUNDS[0], 5200, 6, 8);
+}
 const m = location.hash.match(/^#test-r(\d)(-pick)?$/);
 if (m) {
   startGame([ROUNDS[m[1] - 1]], SINGLE_Q, "test");
-  $("#kickoff").click();
   if (m[2]) setTimeout(() => {
     const opt = document.querySelector(".opt");
     if (opt) return opt.click();

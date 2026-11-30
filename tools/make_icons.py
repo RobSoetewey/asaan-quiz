@@ -1,18 +1,36 @@
-"""Maakt de PNG-iconen (zelfde ontwerp als icons/icon.svg)."""
-from pathlib import Path
-from PIL import Image, ImageDraw
+"""Maakt de PNG-iconen uit icons/icon.svg (tekent met headless Chrome, verkleint met Pillow).
 
-out = Path(__file__).resolve().parent.parent / "icons"
-for size in (180, 192, 512):
-    s = size * 4  # groot tekenen, dan verkleinen voor gladde randen
-    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    u = s / 100
-    d.rounded_rectangle([0, 0, s - 1, s - 1], radius=22 * u, fill="#1b5e20")
-    def circ(cx, cy, r, fill):
-        d.ellipse([(cx - r) * u, (cy - r) * u, (cx + r) * u, (cy + r) * u], fill=fill)
-    circ(50, 50, 34, "#ffffff")
-    for cx, cy, r in ((50, 50, 9), (27, 38, 6), (73, 38, 6), (36, 75, 6), (64, 75, 6)):
-        circ(cx, cy, r, "#222222")
-    im.resize((size, size), Image.LANCZOS).save(out / f"icon-{size}.png")
-    print("icon", size)
+Gebruik:  python tools/make_icons.py
+"""
+import subprocess
+import tempfile
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+SIZE = 512
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    page = tmp / "icon.html"
+    svg = (ROOT / "icons" / "icon.svg").read_text(encoding="utf-8")
+    page.write_text(
+        f'<html><body style="margin:0;background:transparent">'
+        f'<div style="width:{SIZE}px;height:{SIZE}px">{svg.replace("<svg ", f"<svg width={SIZE} height={SIZE} ", 1)}</div>'
+        f"</body></html>",
+        encoding="utf-8",
+    )
+    shot = tmp / "shot.png"
+    subprocess.run([
+        CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+        f"--user-data-dir={tmp / 'profile'}", "--default-background-color=00000000",
+        f"--window-size={SIZE},{SIZE}", f"--screenshot={shot}", page.as_uri(),
+    ], check=True, capture_output=True)
+    big = Image.open(shot).convert("RGBA").crop((0, 0, SIZE, SIZE))
+    # Volle groene achtergrond: iOS maakt transparante hoeken zwart, het systeem rondt zelf af
+    bg = Image.new("RGBA", big.size, "#1b5e20")
+    big = Image.alpha_composite(bg, big)
+    for size in (180, 192, 512):
+        big.resize((size, size), Image.LANCZOS).save(ROOT / "icons" / f"icon-{size}.png")
+        print("icon", size)

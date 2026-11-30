@@ -5,6 +5,7 @@ import { FOOTBALL, PROMPTS } from "../data/football.js";
 import { timePoints, spellingFactor, mapPoints, TIMING } from "./scoring.js";
 import { bestMatch } from "./text-match.js";
 import { WorldMap, mapCodes, mapArea, distanceKm } from "./map.js";
+import { ballSvg } from "./ball.js";
 
 // ---------- hulpjes ----------
 export const shuffle = a => {
@@ -350,7 +351,7 @@ const r6 = {
       <div class="pitch">
         <div class="goal"><div class="net"></div><div class="options goal-opts"></div>
           <div class="keeper">${KEEPER_SVG}</div></div>
-        <div class="ball"></div>
+        <div class="ball">${ballSvg("kb")}</div>
         <div class="shooter" style="animation-duration:${TIMING.mc.end}s">${SHOOTER_SVG}</div>
       </div>`;
     const opts = shuffle([
