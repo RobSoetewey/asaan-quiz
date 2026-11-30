@@ -1,5 +1,5 @@
 // Gegenereerd door tools/build_sw.py, niet met de hand aanpassen.
-const CACHE = "wereldquiz-82f5451cc2";
+const CACHE = "wereldquiz-05986b5f3c";
 const FILES = [
 "./",
 "index.html",
@@ -226,7 +226,8 @@ const FILES = [
 "icons/icon-180.png",
 "icons/icon-192.png",
 "icons/icon-512.png",
-"icons/icon.svg"
+"icons/icon.svg",
+"img/kiwi.jpg"
 ];
 
 self.addEventListener("install", e => {

@@ -1,4 +1,4 @@
-# Asaan's Wereldquiz
+# Asaan's quiz
 
 A browser quiz game about flags, World Cups and the world map, in Dutch (Flemish).
 It runs on phones, tablets and computers, needs no install, and works offline after the first visit

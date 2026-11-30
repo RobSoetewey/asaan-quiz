@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INCLUDE = ["index.html", "manifest.webmanifest", "css", "js", "data", "vendor", "flags", "icons"]
+INCLUDE = ["index.html", "manifest.webmanifest", "css", "js", "data", "vendor", "flags", "icons", "img"]
 
 files, h = [], hashlib.sha256()
 for item in INCLUDE:

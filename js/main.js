@@ -161,6 +161,7 @@ function showFeedback(res) {
   game.roundTotal += pts;
   if (res.ok) game.correct++;
   if (pts >= 900) sfx.great(); else if (pts > 0) sfx.good(); else sfx.bad();
+  if (pts >= 900 && Math.random() < 0.2) kiwiPeek();
   updateHeader();
 
   const fb = $("#feedback");
@@ -188,11 +189,14 @@ function advance() {
   game.total += roundScore;
   game.roundScores.push({ r, score: roundScore, correct: game.correct, n: game.questions.length });
   game.ri++;
-  if (game.ri < game.rounds.length) {
-    showTransition(r, roundScore, game.correct, game.questions.length);
-  } else {
-    endGame();
-  }
+  const n = game.questions.length, correct = game.correct;
+  const next = game.ri < game.rounds.length
+    ? () => showTransition(r, roundScore, correct, n)
+    : endGame;
+  // Bonusvraag: altijd op de rust van een match (na ronde 3), soms na een losse ronde
+  const halftime = game.rounds.length > 1 && r.id === 3;
+  const surprise = game.rounds.length === 1 && Math.random() < 0.25;
+  if (halftime || surprise) showBonus(next); else next();
 }
 
 function praise(score, n) {
@@ -223,6 +227,88 @@ function endGame() {
 $("#again").addEventListener("click", () => startGame(game.rounds, game.perRound, game.mode));
 $("#to-menu").addEventListener("click", renderMenu);
 
+// ---------- bonusvraag (van Kiwi) ----------
+const BONUS_POINTS = 111;
+const BONUS_ANSWERS = [
+  ["Een hobby", "Een hobby? Dan wel de beste hobby van België!"],
+  ["Een beroep", "Een beroep! Thibaut, maak al maar plaats."],
+  ["Allebei!", "Allebei! Het allerbeste antwoord."],
+];
+function showBonus(then) {
+  stopTimer();
+  $("#feedback").hidden = true;
+  $("#timer-bar").style.width = "100%";
+  $("#timer-bar").classList.remove("tip", "late");
+  $("#g-round").textContent = game.rounds.length > 1 ? "Rust!" : "Bonusvraag";
+  $("#g-q").textContent = "Bonusvraag van Kiwi";
+  const stage = $("#stage");
+  stage.className = "stage";
+  stage.onclick = null;
+  stage.innerHTML = `<div class="bonus">
+      <img class="kiwi-photo" src="img/kiwi.jpg" alt="Kiwi, de hond">
+      <div class="bonus-who">Kiwi wil het weten:</div>
+      <div class="bonus-q">Is dit een hobby?<br>Of is dit een beroep?</div>
+      <div class="options bonus-opts"></div>
+      <div class="bonus-res" hidden></div>
+    </div>`;
+  const box = stage.querySelector(".bonus-opts");
+  for (const [label, reply] of BONUS_ANSWERS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "opt";
+    b.textContent = label;
+    b.addEventListener("click", () => {
+      box.querySelectorAll("button").forEach(x => { x.disabled = true; });
+      b.classList.add("right"); // elk antwoord is juist
+      game.total += BONUS_POINTS;
+      $("#g-score").textContent = fmt(game.total);
+      const res = stage.querySelector(".bonus-res");
+      res.hidden = false;
+      res.innerHTML = `${reply}<b>+${BONUS_POINTS} eenhoornpunten</b>`;
+      sfx.cheer();
+      confetti();
+      unicorn();
+      clearTimeout(advanceTimer);
+      advanceTimer = setTimeout(then, 3800);
+    });
+    box.appendChild(b);
+  }
+}
+
+function unicorn() {
+  const u = document.createElement("div");
+  u.className = "unicorn";
+  u.setAttribute("aria-hidden", "true");
+  u.innerHTML = "<span>\u{1F984}</span>";
+  document.body.appendChild(u);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  u.animate(
+    [{ transform: "translateX(-120px)" }, { transform: `translateX(${innerWidth + 20}px)` }],
+    { duration: reduce ? 1 : 3400, easing: "linear", fill: "forwards" });
+  if (!reduce) {
+    u.firstChild.animate(
+      [{ transform: "scaleX(-1) translateY(0)" }, { transform: "scaleX(-1) translateY(-34px)" }],
+      { duration: 420, easing: "ease-in-out", iterations: Infinity, direction: "alternate" });
+  }
+  setTimeout(() => u.remove(), 3600);
+}
+
+// Kiwi komt soms even piepen bij een supersnel antwoord
+function kiwiPeek() {
+  const k = document.createElement("div");
+  k.className = "kiwi-peek";
+  k.setAttribute("aria-hidden", "true");
+  k.innerHTML = `<img src="img/kiwi.jpg" alt=""><span>Woef!</span>`;
+  document.body.appendChild(k);
+  k.animate([
+    { transform: "translateX(110%)" },
+    { transform: "translateX(-12px)", offset: 0.18 },
+    { transform: "translateX(-12px)", offset: 0.78 },
+    { transform: "translateX(110%)" },
+  ], { duration: 2200, easing: "ease-in-out", fill: "forwards" });
+  setTimeout(() => k.remove(), 2200);
+}
+
 function confetti() {
   const box = document.createElement("div");
   box.className = "confetti";
@@ -247,6 +333,13 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 renderMenu();
 
 // Testhaak voor schermafbeeldingen: index.html#test-r5 opent meteen ronde 5
+if (location.hash === "#test-bonus") {
+  game = { rounds: ROUNDS, perRound: MATCH_Q, mode: "test", ri: 3, total: 9000, roundScores: [] };
+  screen("game");
+  showBonus(() => renderMenu());
+  setTimeout(() => document.querySelector(".bonus-opts .opt")?.click(), 400);
+}
+if (location.hash === "#test-kiwi") setTimeout(kiwiPeek, 100);
 if (location.hash === "#test-transition") {
   // tussenstand na ronde 1 van een match tonen
   game = { rounds: ROUNDS, perRound: MATCH_Q, mode: "test", ri: 1, total: 5200, roundScores: [] };

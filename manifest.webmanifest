@@ -1,6 +1,6 @@
 {
-  "name": "Asaan's Wereldquiz",
-  "short_name": "Wereldquiz",
+  "name": "Asaan's quiz",
+  "short_name": "Asaan's quiz",
   "description": "Vlaggen, wereldkampioenen en de blinde kaart.",
   "lang": "nl-BE",
   "start_url": "./",
