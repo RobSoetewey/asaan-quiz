@@ -1,0 +1,243 @@
+// Spelverloop: menu, rondes, vragen, timer, scores.
+import { ROUNDS } from "./rounds.js";
+import { TIMING, MAX_POINTS } from "./scoring.js";
+import { sfx, setSound } from "./sound.js";
+
+const $ = s => document.querySelector(s);
+const KEY = "asaan-quiz-v1";
+const MATCH_Q = 8, SINGLE_Q = 10;
+
+// ---------- opslag (mag mislukken, bv. in privévenster) ----------
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* geen opslag */ } }
+const store = Object.assign({ name: "Asaan", sound: true, best: {} }, load());
+setSound(store.sound);
+
+// ---------- schermen ----------
+function screen(id) {
+  for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== id;
+  window.scrollTo(0, 0);
+}
+
+const GOOD = ["Top!", "Wereldklasse!", "Super!", "Knap!", "Goed zo!", "Prachtig!", "Juist!"];
+const fmt = n => n.toLocaleString("nl-BE");
+const player = () => store.name || "Asaan";
+
+// ---------- menu ----------
+function renderMenu() {
+  $("#name").value = store.name;
+  $("#sound").checked = store.sound;
+  const tiles = $("#round-tiles");
+  tiles.innerHTML = "";
+  for (const r of ROUNDS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tile";
+    const best = store.best["r" + r.id];
+    b.innerHTML = `<span class="tile-n">${r.id}</span><span class="tile-t">${r.title}</span>
+      <span class="tile-b">${best ? "Record: " + fmt(best) : "&nbsp;"}</span>`;
+    b.addEventListener("click", () => startGame([r], SINGLE_Q, "r" + r.id));
+    tiles.appendChild(b);
+  }
+  const mb = store.best.match;
+  $("#match-best").textContent = mb ? `Record: ${fmt(mb)}` : "";
+  screen("menu");
+}
+
+$("#name").addEventListener("input", e => { store.name = e.target.value.trim().slice(0, 20); save(); });
+$("#sound").addEventListener("change", e => { store.sound = e.target.checked; setSound(store.sound); save(); });
+$("#play-match").addEventListener("click", () => startGame(ROUNDS, MATCH_Q, "match"));
+$("#quit").addEventListener("click", () => { stopTimer(); clearTimeout(advanceTimer); renderMenu(); });
+
+// ---------- spel ----------
+let game = null;
+
+function startGame(rounds, perRound, mode) {
+  sfx.unlock();
+  game = { rounds, perRound, mode, ri: 0, total: 0, roundScores: [] };
+  showIntro();
+}
+
+function showIntro(summaryHtml = "") {
+  const r = game.rounds[game.ri];
+  const T = TIMING[r.kind];
+  $("#intro-summary").innerHTML = summaryHtml;
+  $("#intro-title").textContent = game.rounds.length > 1 ? `Ronde ${r.id}: ${r.title}` : r.title;
+  $("#intro-text").textContent = r.intro;
+  $("#intro-tip").textContent = `${r.tipText} Antwoord binnen ${T.full} seconden voor de volle ${MAX_POINTS} punten.`;
+  screen("intro");
+}
+$("#kickoff").addEventListener("click", () => {
+  sfx.whistle();
+  const r = game.rounds[game.ri];
+  game.questions = r.make(game.perRound);
+  game.qi = 0;
+  game.roundTotal = 0;
+  game.correct = 0;
+  screen("game");
+  nextQuestion();
+});
+
+function updateHeader() {
+  const r = game.rounds[game.ri];
+  $("#g-round").textContent = game.rounds.length > 1 ? `Ronde ${r.id}/7: ${r.title}` : r.title;
+  $("#g-q").textContent = `Vraag ${game.qi + 1}/${game.questions.length}`;
+  $("#g-score").textContent = fmt(game.total + Math.max(0, game.roundTotal));
+}
+
+// ---------- timer ----------
+let raf = 0;
+function stopTimer() { cancelAnimationFrame(raf); raf = 0; }
+
+function nextQuestion() {
+  const r = game.rounds[game.ri];
+  const q = game.questions[game.qi];
+  const T = TIMING[r.kind];
+  const stage = $("#stage");
+  const feedback = $("#feedback");
+  feedback.hidden = true;
+  stage.className = "stage kind-" + r.kind + " round-" + r.id;
+  updateHeader();
+
+  let t0 = performance.now(), lockedAt = null, tipped = false;
+  const elapsed = () => ((lockedAt ?? performance.now()) - t0) / 1000;
+  const ctx = {
+    stage,
+    done: false,
+    lock() {
+      if (lockedAt === null) { lockedAt = performance.now(); ctx.done = true; stopTimer(); }
+      return elapsed();
+    },
+    finish(res) {
+      ctx.lock();
+      if (ctx.finished) return;
+      ctx.finished = true;
+      showFeedback(res);
+    },
+  };
+  r.show(q, ctx);
+
+  const bar = $("#timer-bar");
+  bar.classList.remove("tip", "late");
+  const tick = () => {
+    const t = elapsed();
+    bar.style.width = Math.max(0, 100 * (1 - t / T.end)) + "%";
+    if (t > T.full) bar.classList.add("late");
+    if (!tipped && t >= T.tip) { tipped = true; bar.classList.add("tip"); sfx.tip(); r.tip(q, ctx); }
+    if (t >= T.end) { ctx.lock(); r.timeout(q, ctx); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  stopTimer();
+  raf = requestAnimationFrame(tick);
+}
+
+let advanceTimer = 0;
+function showFeedback(res) {
+  if ($("#game").hidden) return; // intussen gestopt
+  const pts = res.points || 0;
+  game.roundTotal += pts;
+  if (res.ok) game.correct++;
+  if (pts >= 900) sfx.great(); else if (pts > 0) sfx.good(); else sfx.bad();
+  updateHeader();
+
+  const fb = $("#feedback");
+  const title = res.ok ? (res.msg && !res.long ? res.msg : pick(GOOD)) : pts > 0 ? "Net ernaast!" : "Oei!";
+  const sign = pts > 0 ? "+" : "";
+  fb.className = "feedback " + (pts > 0 ? "good" : pts < 0 ? "bad" : "zero");
+  fb.innerHTML = `<div class="fb-title">${title}</div>
+    ${res.msg && (!res.ok || res.long) ? `<div class="fb-msg">${res.msg}</div>` : ""}
+    <div class="fb-pts">${sign}${fmt(pts)}</div>
+    <button type="button" class="btn next">Verder</button>`;
+  fb.hidden = false;
+  const go = () => { clearTimeout(advanceTimer); fb.hidden = true; advance(); };
+  fb.querySelector(".next").addEventListener("click", go, { once: true });
+  clearTimeout(advanceTimer);
+  advanceTimer = setTimeout(go, res.long ? 4500 : res.ok ? 1800 : 3000);
+}
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+function advance() {
+  game.qi++;
+  if (game.qi < game.questions.length) return nextQuestion();
+  // ronde voorbij: nooit onder nul
+  const r = game.rounds[game.ri];
+  const roundScore = Math.max(0, game.roundTotal);
+  game.total += roundScore;
+  game.roundScores.push({ r, score: roundScore, correct: game.correct, n: game.questions.length });
+  game.ri++;
+  if (game.ri < game.rounds.length) {
+    showIntro(summary(r, roundScore, game.correct, game.questions.length) +
+      `<p class="running">Totaal tot nu: <b>${fmt(game.total)}</b></p>`);
+  } else {
+    endGame();
+  }
+}
+
+function praise(score, n) {
+  const p = score / (n * MAX_POINTS);
+  if (p >= 0.8) return `Wereldklasse, ${player()}!`;
+  if (p >= 0.6) return `Sterk gespeeld, ${player()}!`;
+  if (p >= 0.4) return "Goed bezig!";
+  return "Volgende keer nog beter!";
+}
+
+function summary(r, score, correct, n) {
+  return `<div class="summary"><div class="sum-title">${r.title}: ${fmt(score)} punten</div>
+    <div>${correct} van ${n} juist. ${praise(score, n)}</div></div>`;
+}
+
+function endGame() {
+  const key = game.mode;
+  const old = store.best[key] || 0;
+  const record = game.total > old;
+  if (record) { store.best[key] = game.total; save(); }
+  const nQ = game.roundScores.reduce((s, x) => s + x.n, 0);
+  $("#end-title").textContent = record ? "Nieuw record!" : "Einde van de match";
+  $("#end-score").textContent = fmt(game.total);
+  $("#end-praise").textContent = praise(game.total, nQ) + (record ? "" : ` Record: ${fmt(old)}`);
+  $("#end-rounds").innerHTML = game.roundScores.length > 1
+    ? game.roundScores.map(x => `<li><span>${x.r.id}. ${x.r.title}</span><span>${x.correct}/${x.n}</span><b>${fmt(x.score)}</b></li>`).join("")
+    : "";
+  screen("end");
+  sfx.cheer();
+  if (record) confetti();
+}
+$("#again").addEventListener("click", () => startGame(game.rounds, game.perRound, game.mode));
+$("#to-menu").addEventListener("click", renderMenu);
+
+function confetti() {
+  const box = document.createElement("div");
+  box.className = "confetti";
+  const colors = ["#e53935", "#fdd835", "#43a047", "#1e88e5", "#fb8c00", "#ffffff"];
+  for (let i = 0; i < 90; i++) {
+    const p = document.createElement("i");
+    p.style.left = Math.random() * 100 + "%";
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = Math.random() * 1.2 + "s";
+    p.style.animationDuration = 2.2 + Math.random() * 1.8 + "s";
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 5000);
+}
+
+// Offline spelen
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+renderMenu();
+
+// Testhaak voor schermafbeeldingen: index.html#test-r5 opent meteen ronde 5
+const m = location.hash.match(/^#test-r(\d)(-pick)?$/);
+if (m) {
+  startGame([ROUNDS[m[1] - 1]], SINGLE_Q, "test");
+  $("#kickoff").click();
+  if (m[2]) setTimeout(() => {
+    const opt = document.querySelector(".opt");
+    if (opt) return opt.click();
+    const svg = document.querySelector(".map"), r = svg.getBoundingClientRect();
+    const ev = t => new PointerEvent(t, { pointerId: 1, clientX: r.left + r.width * 0.5, clientY: r.top + r.height * 0.3, bubbles: true });
+    svg.dispatchEvent(ev("pointerdown")); svg.dispatchEvent(ev("pointerup"));
+  }, 600);
+}

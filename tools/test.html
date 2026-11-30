@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="nl-BE"><head><meta charset="utf-8"><title>Tests</title></head>
+<body><pre id="out">running</pre>
+<script src="../vendor/d3-array.min.js"></script>
+<script src="../vendor/d3-geo.min.js"></script>
+<script src="../vendor/topojson-client.min.js"></script>
+<script type="module">
+// Controles op data, puntentelling, spelling en vraaggeneratie. Draai via tools/run_tests.ps1.
+import { COUNTRIES, BY_CODE, LOOKALIKES, EASY } from "../data/countries.js";
+import { WORLD_CUPS, STRONG_TEAMS, HOST_CANDIDATES } from "../data/worldcups.js";
+import { FOOTBALL } from "../data/football.js";
+import { timePoints, spellingFactor, mapPoints } from "../js/scoring.js";
+import { bestMatch, similarity } from "../js/text-match.js";
+import { mapCodes, distanceKm, mapArea } from "../js/map.js";
+import { ROUNDS } from "../js/rounds.js";
+
+const lines = []; let fails = 0;
+const ok = (cond, msg) => { if (!cond) { fails++; lines.push("FAIL " + msg); } };
+const out = () => { document.getElementById("out").textContent = (fails ? `FAILED ${fails}\n` : "ALL OK\n") + lines.join("\n"); };
+
+try {
+  // --- data ---
+  const codes = new Set(COUNTRIES.map(c => c.code));
+  ok(codes.size === COUNTRIES.length, "dubbele landcodes");
+  const names = COUNTRIES.map(c => c.name);
+  ok(new Set(names).size === names.length, "dubbele namen");
+  for (const g of LOOKALIKES) for (const c of g) ok(codes.has(c), "lookalike onbekend: " + c);
+  for (const c of EASY) ok(codes.has(c), "easy onbekend: " + c);
+  for (const w of WORLD_CUPS) for (const c of [w.w, w.r, ...w.h]) ok(codes.has(c), "wk onbekend: " + c + " " + w.y);
+  for (const c of [...STRONG_TEAMS, ...Object.values(HOST_CANDIDATES).flat()]) ok(codes.has(c), "kandidaat onbekend: " + c);
+  for (const f of FOOTBALL) {
+    for (const c of [f.a, ...f.d]) ok(codes.has(c), "voetbal onbekend: " + c + " (" + f.q + ")");
+    ok(!f.d.includes(f.a), "voetbal antwoord in fout: " + f.q);
+  }
+  // vlaggen bestaan
+  await Promise.all(COUNTRIES.map(async c => {
+    const r = await fetch(`../flags/${c.code}.svg`, { method: "HEAD" });
+    ok(r.ok, "vlag ontbreekt: " + c.code);
+  }));
+  // Aliassen mogen niet naar twee landen wijzen
+  const seen = {};
+  for (const c of COUNTRIES) for (const n of [c.name, ...c.aliases]) {
+    const k = n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+    ok(!seen[k] || seen[k] === c.code, `alias "${n}" bij ${c.code} en ${seen[k]}`);
+    seen[k] = c.code;
+  }
+
+  // --- puntentelling ---
+  ok(timePoints(0, "mc") === 1000 && timePoints(3, "mc") === 1000, "mc vol");
+  ok(timePoints(8, "mc") === 500, "mc tip = 500");
+  ok(timePoints(15, "mc") === 100 && timePoints(15.1, "mc") === 0, "mc einde");
+  ok(spellingFactor(1) === 1 && spellingFactor(0.9) === 0.75 && spellingFactor(0.5) === 0, "spelling factor");
+  ok(mapPoints(1, 0) === 1000, "kaart raak");
+  ok(mapPoints(1, 100) > 0, "kaart net naast > 0: " + mapPoints(1, 100));
+  ok(mapPoints(1, 3000) === -300, "kaart ver = -300");
+  ok(mapPoints(1, 600) < 0, "kaart 600 km < 0");
+
+  // --- spelling ---
+  const m = (s, c) => spellingFactor(bestMatch(s, BY_CODE[c]));
+  ok(m("belgie", "be") === 1, "belgie");
+  ok(m("België", "be") === 1, "België");
+  ok(m("Belguim", "be") > 0, "Belguim deels: " + similarity("Belguim", "Belgie"));
+  ok(m("Frankrik", "fr") > 0, "Frankrik deels");
+  ok(m("nederland", "nl") === 1 && m("holland", "nl") === 1, "nederland/holland");
+  ok(m("vs", "us") === 1, "VS");
+  ok(m("brazil", "br") > 0, "brazil deels");
+  ok(m("Duitsland", "fr") === 0, "fout land = 0");
+  ok(m("cote d'ivoire", "ci") === 1, "ivoorkust alias");
+
+  // --- kaart ---
+  const mc = new Set(mapCodes());
+  const missing = COUNTRIES.filter(c => (c.num || c.code === "xk") && !mc.has(c.code)).map(c => c.code);
+  ok(missing.length === 0, "niet op kaart: " + missing);
+  ok(distanceKm("be", [4.35, 50.85]).d === 0, "Brussel in België");
+  const parisBe = distanceKm("be", [2.35, 48.86]).d;
+  ok(parisBe > 150 && parisBe < 300, "Parijs-België km: " + parisBe);
+  ok(distanceKm("cy", [33.4, 35.25]).d === 0, "Noord-Cyprus hoort bij Cyprus");
+  ok(distanceKm("so", [45.0, 9.5]).d === 0, "Hargeisa hoort bij Somalië");
+  ok(distanceKm("va", [12.4534, 41.9029]).d === 0, "Vaticaan raak");
+  ok(distanceKm("xk", [21.17, 42.66]).d === 0, "Pristina in Kosovo");
+  ok(distanceKm("ru", [37.6, 55.75]).d === 0, "Moskou in Rusland");
+  ok(distanceKm("fj", [178.4, -18.1]).d === 0, "Fiji (datumgrens)");
+
+  // --- vraaggeneratie: veel keer proberen ---
+  const fakeCtx = () => ({ stage: document.createElement("div"), done: false, lock() { this.done = true; return 1; }, finish(r) { this.res = r; } });
+  for (const r of ROUNDS) {
+    for (let i = 0; i < 60; i++) {
+      const n = i % 2 ? 8 : 10;
+      const qs = r.make(n);
+      ok(qs.length === n, `ronde ${r.id}: ${qs.length} vragen i.p.v. ${n}`);
+      const keys = qs.map(q => JSON.stringify(q.code || q.wc?.y || q.f?.q));
+      ok(new Set(keys).size === keys.length, `ronde ${r.id}: dubbele vraag`);
+      if (r.kind === "mc" && i < 20) {
+        for (const q of qs) {
+          const ctx = fakeCtx();
+          r.show(q, ctx);
+          const opts = [...ctx.stage.querySelectorAll(".opt")].map(b => b.textContent.trim());
+          ok(opts.length === 3, `ronde ${r.id}: ${opts.length} opties ${opts}`);
+          ok(new Set(opts).size === 3, `ronde ${r.id}: dubbele optie ${opts}`);
+          const right = q.mc.correct().label;
+          ok(opts.filter(o => o === right).length === 1, `ronde ${r.id}: juist antwoord niet uniek ${opts}`);
+        }
+      }
+    }
+  }
+  // Kaartvragen: makkelijk eerst
+  const mq = ROUNDS[4].make(8);
+  lines.push("voorbeeld kaartvragen: " + mq.map(q => `${q.code}(${Math.round(mapArea(q.code))})`).join(" "));
+  lines.push("kaartlanden: " + mc.size + ", landen: " + COUNTRIES.length + ", voetbal: " + FOOTBALL.length);
+} catch (e) {
+  fails++; lines.push("ERROR " + e.stack);
+}
+out();
+</script></body></html>

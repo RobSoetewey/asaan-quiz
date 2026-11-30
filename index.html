@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="nl-BE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Asaan's Wereldquiz</title>
+  <meta name="description" content="Vlaggen, wereldkampioenen en de blinde kaart: een quiz voor Asaan.">
+  <meta name="theme-color" content="#1b5e20">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Menu -->
+  <section id="menu" class="screen">
+    <header class="hero">
+      <div class="ball-logo" aria-hidden="true"></div>
+      <h1>Asaan's Wereldquiz</h1>
+      <p class="sub">Vlaggen, wereldkampioenen en de blinde kaart</p>
+    </header>
+    <div class="card">
+      <label class="field">Naam van de speler
+        <input id="name" type="text" maxlength="20" autocomplete="off">
+      </label>
+      <button id="play-match" type="button" class="btn big">Volledige match<small>7 rondes, 8 vragen per ronde</small></button>
+      <div id="match-best" class="best"></div>
+    </div>
+    <h2>Of speel één ronde</h2>
+    <div id="round-tiles" class="tiles"></div>
+    <label class="switch"><input id="sound" type="checkbox"> Geluid</label>
+    <details class="how">
+      <summary>Hoe werken de punten?</summary>
+      <p>Een juist antwoord is tot 1.000 punten waard. Hoe sneller, hoe meer. Na een tijdje krijg je een tip, maar dan zijn er nog maximum 500 punten te verdienen. Is de tijd om, dan krijg je niets.</p>
+      <p>Op de kaart: tik je in het land, dan krijg je alle punten. Daarbuiten krijg je minpunten, hoe verder hoe meer. Een ronde eindigt nooit onder nul.</p>
+    </details>
+  </section>
+
+  <!-- Uitleg voor een ronde (en tussenstand) -->
+  <section id="intro" class="screen" hidden>
+    <div id="intro-summary"></div>
+    <div class="card intro-card">
+      <h2 id="intro-title"></h2>
+      <p id="intro-text"></p>
+      <p id="intro-tip" class="muted"></p>
+      <button id="kickoff" type="button" class="btn big">Aftrap!</button>
+    </div>
+  </section>
+
+  <!-- Spel -->
+  <section id="game" class="screen" hidden>
+    <header class="gbar">
+      <button id="quit" type="button" class="quit" aria-label="Stoppen">&#x2715;</button>
+      <div class="gmeta"><span id="g-round"></span><span id="g-q"></span></div>
+      <div class="gscore"><span id="g-score">0</span><small>punten</small></div>
+    </header>
+    <div class="timer"><div id="timer-bar"></div></div>
+    <main id="stage" class="stage"></main>
+    <div id="feedback" class="feedback" hidden aria-live="polite"></div>
+  </section>
+
+  <!-- Einde -->
+  <section id="end" class="screen" hidden>
+    <div class="card end-card">
+      <h2 id="end-title"></h2>
+      <div id="end-score" class="end-score"></div>
+      <p id="end-praise"></p>
+      <ul id="end-rounds" class="end-rounds"></ul>
+      <button id="again" type="button" class="btn big">Nog een keer?</button>
+      <button id="to-menu" type="button" class="btn ghost">Naar het menu</button>
+    </div>
+  </section>
+
+  <script src="vendor/d3-array.min.js"></script>
+  <script src="vendor/d3-geo.min.js"></script>
+  <script src="vendor/topojson-client.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
