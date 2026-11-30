@@ -46,17 +46,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .hero h1 { margin: 8px 0 4px; font-size: clamp(1.8rem, 6vw, 2.6rem); letter-spacing: 0.5px; }
 .hero .sub { margin: 0; opacity: 0.85; }
 .ball-logo {
-  width: 64px; height: 64px; margin: 0 auto; border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, #222 0 22%, transparent 23%),
-    radial-gradient(circle at 15% 30%, #222 0 12%, transparent 13%),
-    radial-gradient(circle at 85% 30%, #222 0 12%, transparent 13%),
-    radial-gradient(circle at 30% 88%, #222 0 12%, transparent 13%),
-    radial-gradient(circle at 70% 88%, #222 0 12%, transparent 13%),
-    #fff;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-  animation: spin 8s linear infinite;
+  display: block; width: 72px; height: 72px; margin: 0 auto;
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.35));
 }
+.ball svg { display: block; width: 100%; height: 100%; }
+.ball .ball-spin { animation: none; }
+.ball-spin { transform-box: view-box; transform-origin: 50% 50%; animation: spin 8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 h2 { color: #fff; font-size: 1.2rem; margin: 22px 0 10px; }
@@ -103,15 +98,17 @@ h2 { color: #fff; font-size: 1.2rem; margin: 22px 0 10px; }
 .how { color: #fff; opacity: 0.9; }
 .how summary { cursor: pointer; font-weight: 600; }
 
-/* ---------- intro ---------- */
-.intro-card p { font-size: 1.15rem; line-height: 1.45; }
-.muted { color: var(--muted); font-size: 1rem !important; }
-.summary {
-  background: rgba(255,255,255,0.12); color: #fff; border: 2px solid var(--line);
-  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; font-size: 1.1rem;
+/* ---------- tussen twee rondes ---------- */
+.transition {
+  background: var(--card); border-radius: var(--radius); padding: 20px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.25); text-align: center; cursor: pointer;
 }
-.sum-title { font-weight: 800; font-size: 1.3rem; margin-bottom: 4px; }
-.running { color: #fff; margin: 0 0 14px; }
+.tr-done { color: var(--muted); font-size: 1.05rem; }
+.tr-next { font-size: 1.7rem; font-weight: 900; color: var(--grass); margin: 14px 0 6px; }
+.transition p { font-size: 1.15rem; line-height: 1.45; margin: 0 0 16px; }
+.tr-bar { height: 8px; border-radius: 4px; background: #e3e8e3; overflow: hidden; }
+.tr-bar i { display: block; height: 100%; background: var(--accent); animation: fill 4s linear forwards; }
+@keyframes fill { from { width: 0; } to { width: 100%; } }
 
 /* ---------- spel ---------- */
 #game { padding-top: 8px; }
@@ -185,7 +182,7 @@ h2 { color: #fff; font-size: 1.2rem; margin: 22px 0 10px; }
   background: #fff; border-radius: var(--radius); padding: 14px 16px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.4);
   display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
-  animation: pop 0.25s ease-out; z-index: 20;
+  animation: pop 0.25s ease-out; z-index: 20; cursor: pointer;
 }
 @keyframes pop { from { transform: translate(-50%, 30px); opacity: 0; } }
 .feedback.good { border-left: 10px solid var(--good); }
@@ -196,7 +193,6 @@ h2 { color: #fff; font-size: 1.2rem; margin: 22px 0 10px; }
 .fb-pts { grid-column: 2; grid-row: 1 / span 2; font-size: 1.8rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .feedback.good .fb-pts { color: var(--good); }
 .feedback.bad .fb-pts { color: var(--bad); }
-.feedback .next { grid-column: 1 / -1; margin-top: 6px; padding: 10px; font-size: 1.1rem; }
 
 /* ---------- kaart ---------- */
 .map-prompt { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 10px 14px; }
@@ -272,14 +268,7 @@ h2 { color: #fff; font-size: 1.2rem; margin: 22px 0 10px; }
 .keeper.dive-m { transform: translateY(-55%) scale(1.1); }
 .ball {
   position: absolute; width: 30px; height: 30px; left: calc(50% - 15px); top: 78%; border-radius: 50%; z-index: 3;
-  background:
-    radial-gradient(circle at 50% 50%, #222 0 22%, transparent 23%),
-    radial-gradient(circle at 12% 30%, #222 0 13%, transparent 14%),
-    radial-gradient(circle at 88% 30%, #222 0 13%, transparent 14%),
-    radial-gradient(circle at 30% 90%, #222 0 13%, transparent 14%),
-    radial-gradient(circle at 70% 90%, #222 0 13%, transparent 14%),
-    #fff;
-  box-shadow: 0 3px 6px rgba(0,0,0,0.35);
+  filter: drop-shadow(0 3px 3px rgba(0,0,0,0.35));
   transition: left 0.5s ease-out, top 0.5s ease-out, transform 0.5s;
 }
 .ball.shot-l { left: 15%; top: 24%; transform: scale(0.75) rotate(-400deg); }
@@ -308,5 +297,5 @@ h2 { color: #fff; font-size: 1.2rem; margin: 22px 0 10px; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ball-logo, .map .ring { animation: none; }
+  .ball-spin, .map .ring { animation: none; }
 }

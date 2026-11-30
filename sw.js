@@ -1,10 +1,11 @@
 // Gegenereerd door tools/build_sw.py, niet met de hand aanpassen.
-const CACHE = "wereldquiz-ee2acb7f84";
+const CACHE = "wereldquiz-82f5451cc2";
 const FILES = [
 "./",
 "index.html",
 "manifest.webmanifest",
 "css/style.css",
+"js/ball.js",
 "js/main.js",
 "js/map.js",
 "js/rounds.js",
