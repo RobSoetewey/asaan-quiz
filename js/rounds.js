@@ -103,16 +103,18 @@ const r1 = {
   make(n) {
     const hard = new Set(LOOKALIKES.flat());
     const codes = COUNTRIES.map(c => c.code);
-    const easy = shuffle(codes.filter(c => EASY.has(c))).slice(0, 3);
-    const rest = shuffle(codes.filter(c => hard.has(c) && !easy.includes(c))).slice(0, n - 3);
+    const easy = shuffle(codes.filter(c => EASY.has(c))).slice(0, Math.max(0, Math.min(3, n - 2)));
+    const rest = shuffle(codes.filter(c => hard.has(c) && !easy.includes(c))).slice(0, n - easy.length);
     return [...easy, ...rest].map(code => ({ code, wrong: flagDistractors(code) }));
   },
+  prompt: q => flagImg(q.code, "flag big"),
+  choices: q => shuffle([
+    { label: name(q.code), ok: true },
+    ...q.wrong.map(c => ({ label: name(c), ok: false })),
+  ]),
   show(q, ctx) {
-    ctx.stage.innerHTML = `<div class="prompt">${flagImg(q.code, "flag big")}</div><div class="options"></div>`;
-    q.mc = multipleChoice(ctx, shuffle([
-      { label: name(q.code), ok: true },
-      ...q.wrong.map(c => ({ label: name(c), ok: false })),
-    ]));
+    ctx.stage.innerHTML = `<div class="prompt">${this.prompt(q)}</div><div class="options"></div>`;
+    q.mc = multipleChoice(ctx, this.choices(q));
   },
   tip(q) { q.mc.removeOne(); },
   timeout(q, ctx) {
@@ -142,16 +144,17 @@ const r2 = {
       return { wc, wrong };
     });
   },
+  prompt: q => `<div class="pre">Wie werd wereldkampioen in</div>
+        <div class="year">${q.wc.y}</div>`,
+  choices: q => shuffle([
+    { label: winnerLabel(q.wc), ok: true },
+    ...q.wrong.map(x => ({ label: x.label, ok: false })),
+  ]),
   show(q, ctx) {
-    ctx.stage.innerHTML = `<div class="prompt">
-        <div class="pre">Wie werd wereldkampioen in</div>
-        <div class="year">${q.wc.y}</div>
+    ctx.stage.innerHTML = `<div class="prompt">${this.prompt(q)}
         <div class="tipbox" hidden></div>
       </div><div class="options"></div>`;
-    q.mc = multipleChoice(ctx, shuffle([
-      { label: winnerLabel(q.wc), ok: true },
-      ...q.wrong.map(x => ({ label: x.label, ok: false })),
-    ]));
+    q.mc = multipleChoice(ctx, this.choices(q));
   },
   tip(q, ctx) {
     const t = ctx.stage.querySelector(".tipbox");
@@ -232,16 +235,16 @@ const r4 = {
       return { wc, wrong };
     });
   },
-  show(q, ctx) {
-    ctx.stage.innerHTML = `<div class="prompt">
-        <div class="year">WK ${q.wc.y}</div>
+  prompt: q => `<div class="year">WK ${q.wc.y}</div>
         <div class="pre">Gewonnen door ${flagImg(q.wc.w, "flag-sm")} <b>${esc(winnerLabel(q.wc))}</b></div>
-        <div class="pre">Waar werd het gespeeld?</div>
-      </div><div class="options"></div>`;
-    q.mc = multipleChoice(ctx, shuffle([
-      { label: hostLabel(q.wc), ok: true },
-      ...q.wrong.map(o => ({ label: o.label, ok: false })),
-    ]));
+        <div class="pre">Waar werd het gespeeld?</div>`,
+  choices: q => shuffle([
+    { label: hostLabel(q.wc), ok: true },
+    ...q.wrong.map(o => ({ label: o.label, ok: false })),
+  ]),
+  show(q, ctx) {
+    ctx.stage.innerHTML = `<div class="prompt">${this.prompt(q)}</div><div class="options"></div>`;
+    q.mc = multipleChoice(ctx, this.choices(q));
   },
   tip(q) { q.mc.removeOne(); },
   timeout(q, ctx) {
@@ -346,18 +349,20 @@ const r6 = {
   make(n) {
     return shuffle(FOOTBALL).slice(0, n).map(f => ({ f, wrong: shuffle(f.d).slice(0, 2) }));
   },
+  prompt: q => `<div class="pre keeper-q">${esc(PROMPTS[q.f.type](q.f.q))}</div>`,
+  choices: q => shuffle([
+    { label: name(q.f.a), ok: true },
+    ...q.wrong.map(c => ({ label: name(c), ok: false })),
+  ]),
   show(q, ctx) {
-    ctx.stage.innerHTML = `<div class="prompt"><div class="pre keeper-q">${esc(PROMPTS[q.f.type](q.f.q))}</div></div>
+    ctx.stage.innerHTML = `<div class="prompt">${this.prompt(q)}</div>
       <div class="pitch">
         <div class="goal"><div class="net"></div><div class="options goal-opts"></div>
           <div class="keeper">${KEEPER_SVG}</div></div>
         <div class="ball">${ballSvg("kb")}</div>
         <div class="shooter" style="animation-duration:${TIMING.mc.end}s">${SHOOTER_SVG}</div>
       </div>`;
-    const opts = shuffle([
-      { label: name(q.f.a), flag: null, ok: true },
-      ...q.wrong.map(c => ({ label: name(c), ok: false })),
-    ]);
+    const opts = this.choices(q);
     const slots = ["l", "m", "r"];
     const keeper = ctx.stage.querySelector(".keeper"), ball = ctx.stage.querySelector(".ball");
     const shoot = () => {
@@ -391,3 +396,5 @@ const r6 = {
 };
 
 export const ROUNDS = [r1, r2, r3, r4, r5, r6, r7];
+// Duel met twee: alleen de meerkeuzerondes (één toetsenbord, één kaart is niet eerlijk te delen)
+export const DUEL_ROUNDS = [r1, r2, r4, r6];

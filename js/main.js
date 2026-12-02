@@ -2,6 +2,8 @@
 import { ROUNDS } from "./rounds.js";
 import { TIMING, MAX_POINTS } from "./scoring.js";
 import { sfx, setSound } from "./sound.js";
+import { startDuel, stopDuel } from "./duel.js";
+import { confetti, unicorn, kiwiPeek, BONUS_POINTS, BONUS_ANSWERS } from "./fx.js";
 
 const $ = s => document.querySelector(s);
 const KEY = "asaan-quiz-v1";
@@ -10,7 +12,7 @@ const MATCH_Q = 8, SINGLE_Q = 10;
 // ---------- opslag (mag mislukken, bv. in privévenster) ----------
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* geen opslag */ } }
-const store = Object.assign({ name: "Asaan", sound: true, best: {} }, load());
+const store = Object.assign({ name: "Asaan", name2: "Speler 2", duelLayout: "opposite", sound: true, best: {} }, load());
 setSound(store.sound);
 
 // ---------- schermen ----------
@@ -25,7 +27,10 @@ const player = () => store.name || "Asaan";
 
 // ---------- menu ----------
 function renderMenu() {
+  stopDuel();
   $("#name").value = store.name;
+  $("#name2").value = store.name2;
+  for (const r of document.querySelectorAll("[name=duel-layout]")) r.checked = r.value === store.duelLayout;
   $("#sound").checked = store.sound;
   const tiles = $("#round-tiles");
   tiles.innerHTML = "";
@@ -46,6 +51,21 @@ function renderMenu() {
 
 $("#name").addEventListener("input", e => { store.name = e.target.value.trim().slice(0, 20); save(); });
 $("#sound").addEventListener("change", e => { store.sound = e.target.checked; setSound(store.sound); save(); });
+$("#name2").addEventListener("input", e => { store.name2 = e.target.value.trim().slice(0, 20); save(); });
+for (const r of document.querySelectorAll("[name=duel-layout]")) {
+  r.addEventListener("change", () => { store.duelLayout = r.value; save(); });
+}
+function playDuel() {
+  screen("duel");
+  startDuel({
+    root: $("#duel"),
+    names: [store.name || "Asaan", store.name2 || "Speler 2"],
+    layout: store.duelLayout,
+    onExit: renderMenu,
+    onAgain: playDuel,
+  });
+}
+$("#play-duel").addEventListener("click", playDuel);
 $("#play-match").addEventListener("click", () => startGame(ROUNDS, MATCH_Q, "match"));
 $("#quit").addEventListener("click", () => {
   stopTimer();
@@ -228,12 +248,6 @@ $("#again").addEventListener("click", () => startGame(game.rounds, game.perRound
 $("#to-menu").addEventListener("click", renderMenu);
 
 // ---------- bonusvraag (van Kiwi) ----------
-const BONUS_POINTS = 111;
-const BONUS_ANSWERS = [
-  ["Een hobby", "Een hobby? Dan wel de beste hobby van België!"],
-  ["Een beroep", "Een beroep! Thibaut, maak al maar plaats."],
-  ["Allebei!", "Allebei! Het allerbeste antwoord."],
-];
 function showBonus(then) {
   stopTimer();
   $("#feedback").hidden = true;
@@ -275,56 +289,6 @@ function showBonus(then) {
   }
 }
 
-function unicorn() {
-  const u = document.createElement("div");
-  u.className = "unicorn";
-  u.setAttribute("aria-hidden", "true");
-  u.innerHTML = "<span>\u{1F984}</span>";
-  document.body.appendChild(u);
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  u.animate(
-    [{ transform: "translateX(-120px)" }, { transform: `translateX(${innerWidth + 20}px)` }],
-    { duration: reduce ? 1 : 3400, easing: "linear", fill: "forwards" });
-  if (!reduce) {
-    u.firstChild.animate(
-      [{ transform: "scaleX(-1) translateY(0)" }, { transform: "scaleX(-1) translateY(-34px)" }],
-      { duration: 420, easing: "ease-in-out", iterations: Infinity, direction: "alternate" });
-  }
-  setTimeout(() => u.remove(), 3600);
-}
-
-// Kiwi komt soms even piepen bij een supersnel antwoord
-function kiwiPeek() {
-  const k = document.createElement("div");
-  k.className = "kiwi-peek";
-  k.setAttribute("aria-hidden", "true");
-  k.innerHTML = `<img src="img/kiwi.jpg" alt=""><span>Woef!</span>`;
-  document.body.appendChild(k);
-  k.animate([
-    { transform: "translateX(110%)" },
-    { transform: "translateX(-12px)", offset: 0.18 },
-    { transform: "translateX(-12px)", offset: 0.78 },
-    { transform: "translateX(110%)" },
-  ], { duration: 2200, easing: "ease-in-out", fill: "forwards" });
-  setTimeout(() => k.remove(), 2200);
-}
-
-function confetti() {
-  const box = document.createElement("div");
-  box.className = "confetti";
-  const colors = ["#e53935", "#fdd835", "#43a047", "#1e88e5", "#fb8c00", "#ffffff"];
-  for (let i = 0; i < 90; i++) {
-    const p = document.createElement("i");
-    p.style.left = Math.random() * 100 + "%";
-    p.style.background = colors[i % colors.length];
-    p.style.animationDelay = Math.random() * 1.2 + "s";
-    p.style.animationDuration = 2.2 + Math.random() * 1.8 + "s";
-    box.appendChild(p);
-  }
-  document.body.appendChild(box);
-  setTimeout(() => box.remove(), 5000);
-}
-
 // Offline spelen
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -345,6 +309,10 @@ if (location.hash === "#test-transition") {
   game = { rounds: ROUNDS, perRound: MATCH_Q, mode: "test", ri: 1, total: 5200, roundScores: [] };
   screen("game");
   showTransition(ROUNDS[0], 5200, 6, 8);
+}
+if (location.hash === "#test-duel" || location.hash === "#test-duel-side") {
+  store.duelLayout = location.hash.endsWith("side") ? "side" : "opposite";
+  playDuel();
 }
 const m = location.hash.match(/^#test-r(\d)(-pick)?$/);
 if (m) {

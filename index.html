@@ -45,6 +45,18 @@
     </div>
     <h2>Of speel één ronde</h2>
     <div id="round-tiles" class="tiles"></div>
+    <h2>Of speel met twee</h2>
+    <div class="card duel-card">
+      <p class="duel-how">Wie tikt het snelst het juiste antwoord? Samen op één tablet: vlaggen, wereldkampioenen, gastlanden en de keepersronde.</p>
+      <label class="field">Naam van speler 2
+        <input id="name2" type="text" maxlength="20" autocomplete="off">
+      </label>
+      <div class="seg" role="radiogroup" aria-label="Hoe zitten jullie?">
+        <label><input type="radio" name="duel-layout" value="opposite"><span>Tegenover elkaar</span></label>
+        <label><input type="radio" name="duel-layout" value="side"><span>Naast elkaar</span></label>
+      </div>
+      <button id="play-duel" type="button" class="btn big">Start het duel<small>4 rondes, 5 vragen per ronde</small></button>
+    </div>
     <label class="switch"><input id="sound" type="checkbox"> Geluid</label>
     <details class="how">
       <summary>Hoe werken de punten?</summary>
@@ -64,6 +76,9 @@
     <main id="stage" class="stage"></main>
     <div id="feedback" class="feedback" hidden aria-live="polite"></div>
   </section>
+
+  <!-- Duel met twee -->
+  <section id="duel" class="screen duel" hidden></section>
 
   <!-- Einde -->
   <section id="end" class="screen" hidden>

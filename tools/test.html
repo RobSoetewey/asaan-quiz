@@ -12,7 +12,8 @@ import { FOOTBALL } from "../data/football.js";
 import { timePoints, spellingFactor, mapPoints } from "../js/scoring.js";
 import { bestMatch, similarity } from "../js/text-match.js";
 import { mapCodes, distanceKm, mapArea } from "../js/map.js";
-import { ROUNDS } from "../js/rounds.js";
+import { ROUNDS, DUEL_ROUNDS } from "../js/rounds.js";
+import { startDuel, stopDuel } from "../js/duel.js";
 
 const lines = []; let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; lines.push("FAIL " + msg); } };
@@ -103,6 +104,54 @@ try {
       }
     }
   }
+  // --- duel ---
+  {
+    const root = document.createElement("section");
+    document.body.appendChild(root);
+    let exited = false;
+    const tap = (p, i) => root.querySelectorAll(`.half.p${p} .d-opts .opt`)[i]
+      .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    const duel = startDuel({ root, names: ["Asaan", "Papa"], rounds: [DUEL_ROUNDS[0], DUEL_ROUNDS[3]], perRound: 2, onExit: () => { exited = true; } });
+    const st = () => duel.state;
+    const right = () => st().q.choices.findIndex(c => c.ok);
+    const wrong = () => st().q.choices.findIndex(c => !c.ok);
+    ok(root.querySelectorAll(".half .d-opts .opt").length === 6, "duel: 2x3 knoppen");
+    const labels = p => [...root.querySelectorAll(`.half.p${p} .opt`)].map(b => b.textContent).join("|");
+    ok(labels(0) === labels(1), "duel: zelfde volgorde in beide helften");
+    // 1: Asaan juist, Papa daarna te laat
+    tap(0, right()); tap(1, right());
+    ok(st().score[0] >= 900 && st().score[1] === 0, "duel: eerste juiste tik wint " + st().score);
+    duel.skip();
+    // 2: Asaan fout, Papa juist
+    tap(0, wrong()); tap(0, right());
+    ok(!st().q.done && st().q.locked[0], "duel: fout = geblokkeerd");
+    tap(1, right());
+    ok(st().score[1] >= 900 && st().score[0] >= 900 && st().score[0] < 2000, "duel: na fout scoort de ander " + st().score);
+    duel.skip(); // tussenstand
+    duel.skip(); // ronde 2 (keeper) begint
+    ok(st().ri === 1 && st().q, "duel: tweede ronde");
+    // 3: allebei fout
+    const before = [...st().score];
+    tap(0, wrong()); tap(1, wrong());
+    ok(st().q.done && st().score.join() === before.join(), "duel: allebei fout = niemand punten");
+    ok(root.querySelectorAll(".opt.right").length === 2, "duel: juiste antwoord getoond");
+    duel.skip();
+    tap(1, right());
+    duel.skip();
+    const end = root.querySelector(".half.p1 .d-end-title")?.textContent;
+    ok(end === "Gewonnen!", "duel: Papa wint: " + end + " " + before);
+    ok(root.querySelector(".half.p0 .d-end-title")?.textContent === "Net niet!", "duel: Asaan net niet");
+    root.querySelector(".d-quit").click();
+    ok(exited && !duel.state, "duel: stoppen");
+    stopDuel();
+    root.remove();
+  }
+  for (const r of DUEL_ROUNDS) for (let i = 0; i < 20; i++) for (const q of r.make(5)) {
+    const c = r.choices(q);
+    ok(c.length === 3 && c.filter(x => x.ok).length === 1 && new Set(c.map(x => x.label)).size === 3, `duel ronde ${r.id}: keuzes ${c.map(x => x.label)}`);
+    ok(typeof r.prompt(q) === "string", `duel ronde ${r.id}: prompt`);
+  }
+
   // Kaartvragen: makkelijk eerst
   const mq = ROUNDS[4].make(8);
   lines.push("voorbeeld kaartvragen: " + mq.map(q => `${q.code}(${Math.round(mapArea(q.code))})`).join(" "));
