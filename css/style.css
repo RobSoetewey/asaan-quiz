@@ -379,6 +379,8 @@ h2 { color: #fff; font-size: 1.2rem; margin: 22px 0 10px; }
 .d-fb.good { color: #b9f6ca; font-size: 1.4rem; }
 .d-fb.good b { color: var(--accent); margin-left: 6px; }
 .d-fb.bad { color: #ffcdd2; }
+.d-fb.warn { color: var(--accent); font-size: clamp(0.95rem, 2.4vh, 1.2rem); }
+.d-fb.warn b, .d-fb .d-minus { color: #ff8a80; margin-left: 6px; }
 .d-card {
   background: var(--card); border-radius: var(--radius); padding: 14px;
   box-shadow: 0 6px 18px rgba(0,0,0,0.25); text-align: center; display: grid; gap: 8px; justify-items: center;

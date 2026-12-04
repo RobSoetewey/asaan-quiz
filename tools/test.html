@@ -13,7 +13,7 @@ import { timePoints, spellingFactor, mapPoints } from "../js/scoring.js";
 import { bestMatch, similarity } from "../js/text-match.js";
 import { mapCodes, distanceKm, mapArea } from "../js/map.js";
 import { ROUNDS, DUEL_ROUNDS } from "../js/rounds.js";
-import { startDuel, stopDuel } from "../js/duel.js";
+import { startDuel, stopDuel, DUEL_PENALTY } from "../js/duel.js";
 
 const lines = []; let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; lines.push("FAIL " + msg); } };
@@ -114,7 +114,7 @@ try {
     const duel = startDuel({ root, names: ["Asaan", "Papa"], rounds: [DUEL_ROUNDS[0], DUEL_ROUNDS[3]], perRound: 2, onExit: () => { exited = true; } });
     const st = () => duel.state;
     const right = () => st().q.choices.findIndex(c => c.ok);
-    const wrong = () => st().q.choices.findIndex(c => !c.ok);
+    const wrong = () => st().q.choices.findIndex(c => !c.ok && !c.gone);
     ok(root.querySelectorAll(".half .d-opts .opt").length === 6, "duel: 2x3 knoppen");
     const labels = p => [...root.querySelectorAll(`.half.p${p} .opt`)].map(b => b.textContent).join("|");
     ok(labels(0) === labels(1), "duel: zelfde volgorde in beide helften");
@@ -123,8 +123,12 @@ try {
     ok(st().score[0] >= 900 && st().score[1] === 0, "duel: eerste juiste tik wint " + st().score);
     duel.skip();
     // 2: Asaan fout, Papa juist
-    tap(0, wrong()); tap(0, right());
+    const w0 = wrong();
+    tap(0, w0); tap(0, right());
     ok(!st().q.done && st().q.locked[0], "duel: fout = geblokkeerd");
+    ok(st().q.choices[w0].gone && root.querySelectorAll(".half.p1 .d-opts .opt")[w0].classList.contains("gone"), "duel: fout van de ander valt weg");
+    tap(1, w0);
+    ok(!st().q.done && !st().q.locked[1], "duel: weggestreepte keuze telt niet");
     tap(1, right());
     ok(st().score[1] >= 900 && st().score[0] >= 900 && st().score[0] < 2000, "duel: na fout scoort de ander " + st().score);
     duel.skip(); // tussenstand
@@ -132,8 +136,11 @@ try {
     ok(st().ri === 1 && st().q, "duel: tweede ronde");
     // 3: allebei fout
     const before = [...st().score];
-    tap(0, wrong()); tap(1, wrong());
-    ok(st().q.done && st().score.join() === before.join(), "duel: allebei fout = niemand punten");
+    tap(0, wrong());
+    ok(st().score.join() === before.join(), "duel: eerste fout kost niets");
+    tap(1, wrong());
+    ok(st().q.done && st().score[0] === before[0] && st().score[1] === before[1] - DUEL_PENALTY, "duel: fout uit twee = strafpunten " + st().score);
+    ok(st().roundScore[1][1] === -DUEL_PENALTY, "duel: strafpunten in de rondescore");
     ok(root.querySelectorAll(".opt.right").length === 2, "duel: juiste antwoord getoond");
     duel.skip();
     tap(1, right());

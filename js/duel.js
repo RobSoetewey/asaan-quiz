@@ -7,6 +7,8 @@ import { confetti, unicorn, BONUS_POINTS, BONUS_ANSWERS } from "./fx.js";
 
 const PER_ROUND = 5;
 const NEXT_RIGHT = 1800, NEXT_WRONG = 2600, ROUND_PAUSE = 3200, BONUS_PAUSE = 3200;
+// Fout na de fout van de ander (nog maar twee keuzes over): strafpunten
+export const DUEL_PENALTY = 500;
 // Toetsenbord op een pc: links A S D, rechts J K L
 const KEYS = { a: [0, 0], s: [0, 1], d: [0, 2], j: [1, 0], k: [1, 1], l: [1, 2] };
 const fmt = n => n.toLocaleString("nl-BE");
@@ -161,20 +163,38 @@ function press(p, i) {
     return later(NEXT_RIGHT, advance);
   }
   d.q.locked[p] = true;
-  buttons(i)[p].classList.add("wrong");
+  const [b0, b1] = buttons(i);
+  (p ? b1 : b0).classList.add("wrong");
   d.halves[p].querySelectorAll(".d-opts .opt").forEach(b => { b.disabled = true; });
   sfx.bad();
-  if (d.q.locked[1 - p]) return finishNobody("Allebei fout!");
+  if (d.q.locked[1 - p]) {
+    // De ander zat al fout en dit antwoord was weggestreept: nu kiezen uit twee en toch mis = strafpunten
+    d.score[p] -= DUEL_PENALTY;
+    d.roundScore[d.ri][p] -= DUEL_PENALTY;
+    d.halves.forEach((h, k) => { h.querySelector(".d-head").outerHTML = header(k); });
+    return finishNobody("Allebei fout!", p);
+  }
+  // Wat de ander fout koos, valt voor jou weg
+  c.gone = true;
+  (p ? b0 : b1).classList.add("gone");
   fb(p, "bad", "Fout! Wacht even...");
+  const left = d.q.choices.filter(x => !x.gone).length;
+  fb(1 - p, "warn", left > 1
+    ? `${esc(d.names[p])} zat fout! Nog ${left} over. Mis = <b>-${fmt(DUEL_PENALTY)}</b>`
+    : `${esc(d.names[p])} zat fout! Tik snel het juiste.`);
 }
 
-function finishNobody(title) {
+// penalized: speler die strafpunten kreeg (of undefined)
+function finishNobody(title, penalized) {
   const d = D;
   d.q.done = true;
   cancelAnimationFrame(d.raf);
   revealRight();
   const right = d.q.choices.find(c => c.ok).label;
-  for (const p of [0, 1]) fb(p, "zero", `${title} Het was <b>${esc(right)}</b>.`);
+  for (const p of [0, 1]) {
+    const minus = p === penalized ? ` <b class="d-minus">-${fmt(DUEL_PENALTY)}</b>` : "";
+    fb(p, p === penalized ? "bad" : "zero", `${title} Het was <b>${esc(right)}</b>.${minus}`);
+  }
   later(NEXT_WRONG, advance);
 }
 

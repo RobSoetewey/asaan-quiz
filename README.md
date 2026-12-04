@@ -16,6 +16,8 @@ It runs on phones, tablets and computers, needs no install, and works offline af
 ## Duel (two players, one device)
 Rounds 1, 2, 4 and 6, 5 questions each, played at the same time on one screen (`js/duel.js`).
 The first correct tap wins the points; a wrong tap locks that player out for the question.
+That wrong answer is then grayed out for the other player, who picks from the two that are left:
+getting it wrong then costs 500 points (scores can go below zero). The first wrong tap costs nothing.
 "Tegenover elkaar" flips the top half for a tablet lying flat, "Naast elkaar" uses two columns
 (keyboard: A S D left, J K L right).
 

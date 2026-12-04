@@ -1,5 +1,5 @@
 // Gegenereerd door tools/build_sw.py, niet met de hand aanpassen.
-const CACHE = "wereldquiz-b868f38685";
+const CACHE = "wereldquiz-26445473c2";
 const FILES = [
 "./",
 "index.html",
